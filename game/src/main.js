@@ -274,11 +274,12 @@ export class Game {
   emitParticles(dt) {
     const p = this.player;
     if (p.drifting) {
-      const back = 20;
+      // Smoke from the rear-wheel contact points, trailing opposite
+      // the car's travel direction (velocity runs along the heading).
+      const back = 22;
       const bx = p.x - Math.cos(p.angle) * back;
       const by = p.y - Math.sin(p.angle) * back;
-      this.particles.smoke(bx, by, -Math.cos(p.angle) * p.speed * 0.2, -Math.sin(p.angle) * p.speed * 0.2);
-      this.particles.smoke(bx, by, 0, 0);
+      this.particles.driftSmoke(bx, by, p.angle, p.angle, p.speed);
     }
     if (p.nitroTime > 0) {
       const ex = p.x - Math.cos(p.angle) * 26;
@@ -374,18 +375,26 @@ export class Game {
       this.state = 'racing';
       this.raceTime = 24.5;
       this.player.placeAt(L * 0.47, -14);
-      this.player.angle = this.track.pointAt(L * 0.47).angle + 0.38;
+      const travel = this.track.pointAt(L * 0.47).angle;
+      this.player.angle = travel + 0.38;
       this.player.speed = 480;
       this.player.nitro = 1;
       this.player.nitroTime = 1.4;
       this.player.lapStart = 0;
       this.player.drifting = true;
-      const back = 20;
+      // Two smoke trails, one per rear wheel, trailing backwards along
+      // the car's travel direction through the bend (the track tangent),
+      // so the trails sit at an angle to the yawed body — the drift read.
+      const hx = Math.cos(this.player.angle);
+      const hy = Math.sin(this.player.angle);
       for (let i = 0; i < 14; i++) {
-        this.particles.smoke(
-          this.player.x - Math.cos(this.player.angle) * (back + i * 9) + (Math.random() - 0.5) * 14,
-          this.player.y - Math.sin(this.player.angle) * (back + i * 9) + (Math.random() - 0.5) * 14,
-          0, 0,
+        const dist = i * 9;
+        this.particles.driftSmoke(
+          this.player.x - hx * 22 - Math.cos(travel) * dist,
+          this.player.y - hy * 22 - Math.sin(travel) * dist,
+          this.player.angle,
+          travel,
+          0,
         );
       }
       // Nitro flame at the exhausts (frozen frame: emit once, visibly).

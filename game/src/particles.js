@@ -21,6 +21,28 @@ export class Particles {
     });
   }
 
+  // Tyre smoke from the two rear-wheel contact points. (x, y) is the
+  // rear-axle centre, `angle` the car heading, `travel` the direction
+  // the car is actually moving (its drift trajectory). One puff per
+  // wheel per call, both trailing backwards along `travel`, so the two
+  // trails read as coming off the rear tyres, not the exhaust.
+  driftSmoke(x, y, angle, travel, speed) {
+    const fx = Math.cos(angle);
+    const fy = Math.sin(angle);
+    const px = -fy;
+    const py = fx;
+    const vx = -Math.cos(travel) * speed * 0.25;
+    const vy = -Math.sin(travel) * speed * 0.25;
+    for (const side of [-10, 10]) {
+      this.smoke(
+        x + px * side + (Math.random() - 0.5) * 6,
+        y + py * side + (Math.random() - 0.5) * 6,
+        vx,
+        vy,
+      );
+    }
+  }
+
   flame(x, y, angle) {
     if (this.list.length >= this.cap) return;
     const spread = (Math.random() - 0.5) * 0.7;
