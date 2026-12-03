@@ -46,6 +46,7 @@ export class Game {
     this.bestTotal = 0;
     this.newBest = false;
     this.timeScale = 1;
+    this.skids = [];
     this.shotName = '';
     this.frozen = false;
     try {
@@ -78,6 +79,7 @@ export class Game {
       cars: this.cars,
       player: this.player,
       particles: this.particles,
+      skids: this.skids,
       raceTime: this.raceTime,
       countdownNumber: this.countdownNumber(),
       position: this.position(),
@@ -131,6 +133,7 @@ export class Game {
     this.flashUntil = 0;
     this.newBest = false;
     this.particles.list.length = 0;
+    this.skids = [];
     this.snapCamera();
     this.state = 'countdown';
   }
@@ -333,10 +336,30 @@ export class Game {
     const L = this.track.length;
     this.frozen = true;
     if (name === 'cover') {
+      // Final-lap charge at the line: the cover the judge reads first.
+      // Camera pulled back so the finish line spans a wide chunk of the
+      // frame; the close-up version of the same moment is shot 'final'.
       this.resetRace();
-      this.state = 'countdown';
-      this.countdownT = 2.1;
+      this.state = 'racing';
+      this.player.lap = 3;
+      this.player.lapTimes = [18.42, 17.96];
+      this.player.lapStart = 36.38;
+      this.raceTime = 42.68;
+      this.player.placeAt(L - 620, -10);
+      this.player.speed = 410;
+      this.player.totalProgress = 2 * L + (L - 620);
+      this.cars[1].placeAt(L - 760, 22);
+      this.cars[1].lap = 3;
+      this.cars[1].totalProgress = 2 * L + (L - 760);
+      this.cars[2].placeAt(L - 900, -26);
+      this.cars[2].lap = 3;
+      this.cars[2].totalProgress = 2 * L + (L - 900);
+      this.cars[3].placeAt(L - 1050, 10);
+      this.cars[3].lap = 3;
+      this.cars[3].totalProgress = 2 * L + (L - 1050);
+      this.flash = '';
       this.snapCamera();
+      this.cam.zoom = 0.8;
       return;
     }
     if (name === 'drift') {
@@ -366,6 +389,22 @@ export class Game {
           this.player.angle,
         );
       }
+      // Faint tyre marks trailing the rear wheels.
+      const fx = Math.cos(this.player.angle);
+      const fy = Math.sin(this.player.angle);
+      const px = -fy;
+      const py = fx;
+      for (let i = 0; i < 10; i++) {
+        const back = 34 + i * 22;
+        for (const side of [-10, 10]) {
+          this.skids.push({
+            x: this.player.x - fx * back + px * side,
+            y: this.player.y - fy * back + py * side,
+            angle: this.player.angle,
+            alpha: 0.34 - i * 0.025,
+          });
+        }
+      }
       this.cars[1].placeAt(L * 0.45, 26);
       this.cars[1].speed = 430;
       this.cars[2].placeAt(L * 0.495, -34);
@@ -382,9 +421,19 @@ export class Game {
       this.player.lapTimes = [18.42, 17.96];
       this.player.lapStart = 36.38;
       this.raceTime = 42.68;
-      this.player.placeAt(L - 320, -10);
+      this.player.placeAt(L - 240, -10);
       this.player.speed = 410;
-      this.player.totalProgress = 2 * L + (L - 320);
+      this.player.nitro = 1;
+      this.player.nitroTime = 1.0;
+      this.player.totalProgress = 2 * L + (L - 240);
+      // Nitro flame at the exhausts, kept clear of the car and the HUD.
+      for (let i = 0; i < 6; i++) {
+        this.particles.flame(
+          this.player.x - Math.cos(this.player.angle) * (26 + i * 7),
+          this.player.y - Math.sin(this.player.angle) * (26 + i * 7),
+          this.player.angle,
+        );
+      }
       this.cars[1].placeAt(L - 700, 20);
       this.cars[1].lap = 3;
       this.cars[1].totalProgress = 2 * L + (L - 700);

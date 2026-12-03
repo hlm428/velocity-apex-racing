@@ -31,6 +31,7 @@ export class Renderer {
     this.drawGrass(ctx, cam);
     this.drawDecor(ctx);
     this.drawTrack(ctx);
+    this.drawSkids(ctx, view);
     this.drawPads(ctx, view);
     view.particles.draw(ctx);
     for (const car of view.cars) this.drawCar(ctx, car, car === view.player);
@@ -114,23 +115,43 @@ export class Renderer {
     this.drawStartLine(ctx);
   }
 
+  drawSkids(ctx, view) {
+    // Faint tyre marks left by a drift (only the drift staging sets them).
+    if (!view.skids || view.skids.length === 0) return;
+    for (const s of view.skids) {
+      ctx.save();
+      ctx.translate(s.x, s.y);
+      ctx.rotate(s.angle);
+      ctx.fillStyle = `rgba(8, 8, 8, ${s.alpha})`;
+      ctx.fillRect(-24, -3.5, 48, 7);
+      ctx.restore();
+    }
+  }
+
   drawStartLine(ctx) {
     const p = this.track.pointAt(0);
     ctx.save();
     ctx.translate(p.x, p.y);
     ctx.rotate(p.angle);
     const cell = 15.5;
-    for (let row = -1; row < 1; row++) {
+    // 4 rows along the track (62) x 8 cols across the road (124): the
+    // band spans the whole asphalt, so it reads as a finish line even
+    // shrunk to a thumbnail.
+    for (let row = 0; row < 4; row++) {
       for (let col = 0; col < 8; col++) {
-        const x = -TRACK_HALF_WIDTH + col * cell;
+        const x = -cell * 2 + row * cell;
+        const y = -TRACK_HALF_WIDTH + col * cell;
         ctx.fillStyle = (row + col) % 2 === 0 ? '#111111' : '#f5f2ea';
-        ctx.fillRect(x, row * cell, cell, cell);
+        ctx.fillRect(x, y, cell, cell);
       }
     }
-    ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 15px Arial, sans-serif';
+    ctx.font = 'bold 24px Arial, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('FINISH', 0, -TRACK_HALF_WIDTH - 12);
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = 'rgba(0,0,0,0.65)';
+    ctx.strokeText('FINISH', 0, -TRACK_HALF_WIDTH - 16);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText('FINISH', 0, -TRACK_HALF_WIDTH - 16);
     ctx.restore();
   }
 
@@ -293,59 +314,69 @@ export class Renderer {
     ctx.stroke();
   }
 
+  // Big HUD numbers get a dark stroke so they stay readable when the
+  // screenshot is shrunk to a contact-sheet cell.
+  bigText(ctx, text, x, y) {
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = 'rgba(0,0,0,0.55)';
+    ctx.strokeText(text, x, y);
+    ctx.fillText(text, x, y);
+    ctx.lineWidth = 1;
+  }
+
   drawHud(ctx, view) {
     const player = view.player;
     const lap = Math.min(player.lap, TOTAL_LAPS);
     // Top-left: lap + clocks.
-    this.panel(ctx, 16, 14, 218, 92);
+    this.panel(ctx, 16, 14, 300, 132);
     ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
     ctx.fillStyle = PALETTE.hudAccent;
-    ctx.font = 'bold 30px Arial, sans-serif';
-    ctx.fillText(`LAP ${lap}/${TOTAL_LAPS}`, 30, 48);
+    ctx.font = 'bold 48px Arial, sans-serif';
+    this.bigText(ctx, `LAP ${lap}/${TOTAL_LAPS}`, 30, 64);
     ctx.fillStyle = PALETTE.hudText;
-    ctx.font = 'bold 15px Arial, sans-serif';
+    ctx.font = 'bold 22px Arial, sans-serif';
     const lapTime = view.raceTime - player.lapStart;
-    ctx.fillText(`LAP  ${formatTime(Math.max(0, lapTime))}`, 30, 72);
+    ctx.fillText(`LAP  ${formatTime(Math.max(0, lapTime))}`, 30, 100);
     ctx.fillStyle = PALETTE.hudDim;
-    ctx.font = '14px Arial, sans-serif';
-    ctx.fillText(`TOTAL  ${formatTime(view.raceTime)}`, 30, 94);
+    ctx.font = '20px Arial, sans-serif';
+    ctx.fillText(`TOTAL  ${formatTime(view.raceTime)}`, 30, 128);
     // Top-centre: position.
-    this.panel(ctx, VIEW_W / 2 - 78, 14, 156, 62);
+    this.panel(ctx, VIEW_W / 2 - 112, 14, 224, 96);
     ctx.textAlign = 'center';
     ctx.fillStyle = PALETTE.hudAccent;
-    ctx.font = 'bold 34px Arial, sans-serif';
-    ctx.fillText(ordinal(view.position), VIEW_W / 2, 52);
+    ctx.font = 'bold 56px Arial, sans-serif';
+    this.bigText(ctx, ordinal(view.position), VIEW_W / 2, 72);
     ctx.fillStyle = PALETTE.hudDim;
-    ctx.font = 'bold 13px Arial, sans-serif';
-    ctx.fillText(`OF ${view.cars.length}`, VIEW_W / 2, 68);
+    ctx.font = 'bold 18px Arial, sans-serif';
+    ctx.fillText(`OF ${view.cars.length}`, VIEW_W / 2, 96);
     if (player.lap === TOTAL_LAPS && view.state === 'racing') {
       ctx.fillStyle = '#ffd23d';
-      ctx.font = 'bold 22px Arial, sans-serif';
-      ctx.fillText('FINAL LAP', VIEW_W / 2, 106);
+      ctx.font = 'bold 34px Arial, sans-serif';
+      this.bigText(ctx, 'FINAL LAP', VIEW_W / 2, 152);
     }
     // Top-right: speed + nitro.
-    this.panel(ctx, VIEW_W - 250, 14, 234, 92);
+    this.panel(ctx, VIEW_W - 336, 14, 320, 132);
     ctx.textAlign = 'right';
     const kmh = Math.max(0, Math.round(Math.abs(player.speed) * KMH));
     ctx.fillStyle = PALETTE.hudText;
-    ctx.font = 'bold 44px Arial, sans-serif';
-    ctx.fillText(String(kmh), VIEW_W - 84, 58);
+    ctx.font = 'bold 68px Arial, sans-serif';
+    this.bigText(ctx, String(kmh), VIEW_W - 104, 80);
     ctx.fillStyle = PALETTE.hudDim;
-    ctx.font = 'bold 15px Arial, sans-serif';
-    ctx.fillText('km/h', VIEW_W - 30, 58);
-    const barW = 202;
+    ctx.font = 'bold 22px Arial, sans-serif';
+    ctx.fillText('km/h', VIEW_W - 36, 80);
+    const barW = 288;
     const ratio = clamp(Math.abs(player.speed) / 730, 0, 1);
     ctx.fillStyle = 'rgba(255,255,255,0.16)';
-    ctx.fillRect(VIEW_W - 234, 70, barW, 9);
+    ctx.fillRect(VIEW_W - 320, 96, barW, 12);
     ctx.fillStyle = player.nitroTime > 0 ? '#19d3ff' : PALETTE.hudAccent;
-    ctx.fillRect(VIEW_W - 234, 70, barW * ratio, 9);
+    ctx.fillRect(VIEW_W - 320, 96, barW * ratio, 12);
     ctx.textAlign = 'left';
     ctx.fillStyle = player.nitro > 0 ? '#19d3ff' : PALETTE.hudDim;
-    ctx.font = 'bold 14px Arial, sans-serif';
+    ctx.font = 'bold 18px Arial, sans-serif';
     let nitroLabel = 'NITRO ';
     nitroLabel += player.nitro > 0 ? '●'.repeat(player.nitro) + '○'.repeat(2 - player.nitro) : '○○ EMPTY';
-    ctx.fillText(nitroLabel, VIEW_W - 234, 98);
+    ctx.fillText(nitroLabel, VIEW_W - 320, 128);
     // Bottom-left: minimap.
     this.drawMinimap(ctx, view);
     // Flash message (lap times, nitro pickup...).
@@ -354,9 +385,9 @@ export class Renderer {
       ctx.font = 'bold 26px Arial, sans-serif';
       ctx.fillStyle = 'rgba(0,0,0,0.55)';
       const w = ctx.measureText(view.flash).width + 36;
-      this.panel(ctx, VIEW_W / 2 - w / 2, 128, w, 40);
+      this.panel(ctx, VIEW_W / 2 - w / 2, 176, w, 40);
       ctx.fillStyle = '#ffffff';
-      ctx.fillText(view.flash, VIEW_W / 2, 156);
+      ctx.fillText(view.flash, VIEW_W / 2, 204);
     }
     // Mute hint.
     ctx.textAlign = 'right';
@@ -379,7 +410,7 @@ export class Renderer {
     const oy = y0 + 12 + ((mh - 24) - (b.maxY - b.minY) * s) / 2;
     const toMap = (x, y) => [ox + (x - b.minX) * s, oy + (y - b.minY) * s];
     ctx.strokeStyle = '#8b93a1';
-    ctx.lineWidth = 5;
+    ctx.lineWidth = 8;
     ctx.lineJoin = 'round';
     ctx.beginPath();
     const pts = this.track.points;
@@ -394,7 +425,7 @@ export class Renderer {
     // Start line tick.
     const [sx0, sy0] = toMap(pts[0][0], pts[0][1]);
     ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.moveTo(sx0 - 5, sy0);
     ctx.lineTo(sx0 + 5, sy0);
@@ -403,11 +434,11 @@ export class Renderer {
       const [cx, cy] = toMap(car.x, car.y);
       ctx.fillStyle = car.driver.color;
       ctx.beginPath();
-      ctx.arc(cx, cy, car === view.player ? 6 : 4, 0, Math.PI * 2);
+      ctx.arc(cx, cy, car === view.player ? 8 : 5, 0, Math.PI * 2);
       ctx.fill();
       if (car === view.player) {
         ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 1.5;
+        ctx.lineWidth = 2;
         ctx.stroke();
       }
     }
@@ -517,7 +548,7 @@ export class Renderer {
     ctx.fillStyle = 'rgba(8,8,18,0.62)';
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
     const w = 620;
-    const h = 470;
+    const h = 500;
     const x = VIEW_W / 2 - w / 2;
     const y = 110;
     this.panel(ctx, x, y, w, h);
@@ -529,8 +560,8 @@ export class Renderer {
     ctx.font = 'bold 64px Arial, sans-serif';
     ctx.fillText(`${ordinal(view.position)}  /  ${view.cars.length}`, VIEW_W / 2, y + 134);
     ctx.fillStyle = PALETTE.hudDim;
-    ctx.font = 'bold 17px Arial, sans-serif';
-    ctx.fillText(`TOTAL TIME   ${formatTime(player.finishTime)}`, VIEW_W / 2, y + 172);
+    ctx.font = 'bold 26px Arial, sans-serif';
+    ctx.fillText(`TOTAL TIME   ${formatTime(player.finishTime)}`, VIEW_W / 2, y + 180);
     // Lap table.
     ctx.textAlign = 'left';
     ctx.font = 'bold 19px Arial, sans-serif';
@@ -554,14 +585,18 @@ export class Renderer {
     ctx.moveTo(x + 40, ry + 6);
     ctx.lineTo(x + w - 40, ry + 6);
     ctx.stroke();
+    // The total is the sum of the laps — show the sum so it reads at a glance.
     ctx.textAlign = 'center';
+    ctx.fillStyle = '#ffd23d';
+    ctx.font = 'bold 22px Arial, sans-serif';
+    ctx.fillText(`${rows.map((t) => formatTime(t)).join(' + ')}  =  ${formatTime(player.finishTime)}`, VIEW_W / 2, ry + 42);
     ctx.fillStyle = '#ffffff';
     ctx.font = 'bold 22px Arial, sans-serif';
-    ctx.fillText('Press R to race again', VIEW_W / 2, ry + 48);
+    ctx.fillText('Press R to race again', VIEW_W / 2, ry + 82);
     if (view.newBest) {
       ctx.fillStyle = '#7dff6a';
       ctx.font = 'bold 20px Arial, sans-serif';
-      ctx.fillText('NEW BEST TOTAL!', VIEW_W / 2, ry + 80);
+      ctx.fillText('NEW BEST TOTAL!', VIEW_W / 2, ry + 114);
     }
   }
 
