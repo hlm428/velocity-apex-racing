@@ -91,6 +91,7 @@ export class Game {
       newBest: this.newBest,
       padsArmed: this.padsArmed,
       boosting: this.player.nitroTime > 0,
+      frozen: this.frozen,
     };
   }
 
@@ -335,6 +336,12 @@ export class Game {
     this.shotName = name;
     const L = this.track.length;
     this.frozen = true;
+    if (name === 'title') {
+      // Title screen: dusk sky + VELOCITY APEX + circuit outline. The
+      // constructor already left the state at 'title'; just hold it.
+      this.state = 'title';
+      return;
+    }
     if (name === 'cover') {
       // Final-lap charge at the line: the cover the judge reads first.
       // Camera pulled back so the finish line spans a wide chunk of the

@@ -498,14 +498,15 @@ export class Renderer {
     grad.addColorStop(1, PALETTE.skyLow);
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-    // The circuit, faint, as a backdrop.
+    // The circuit, faint, as a backdrop — shrunk and lowered so its
+    // outline clears the subtitle and flavour lines above it.
     ctx.save();
-    ctx.translate(VIEW_W / 2, VIEW_H / 2 + 40);
-    ctx.scale(0.34, 0.34);
-    ctx.translate(-1420, -950);
+    ctx.translate(VIEW_W / 2, VIEW_H / 2 + 230);
+    ctx.scale(0.26, 0.26);
+    ctx.translate(-1310, -1005);
     this.trackPath(ctx);
-    ctx.strokeStyle = 'rgba(255,255,255,0.85)';
-    ctx.lineWidth = 120;
+    ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+    ctx.lineWidth = 90;
     ctx.stroke();
     ctx.strokeStyle = 'rgba(255,179,0,0.9)';
     ctx.lineWidth = 10;
@@ -522,9 +523,9 @@ export class Renderer {
     ctx.fillText('TOP-DOWN CIRCUIT RACING  ·  3 LAPS  ·  4 DRIVERS', VIEW_W / 2, 258);
     ctx.fillStyle = 'rgba(255,255,255,0.92)';
     ctx.font = '20px Arial, sans-serif';
-    ctx.fillText('Out-brake the pack through the hairpin, thread the S-bends,', VIEW_W / 2, 330);
-    ctx.fillText('and save your nitro for the long straight.', VIEW_W / 2, 360);
-    const pulse = 0.65 + 0.35 * Math.sin(view.now * 4);
+    ctx.fillText('Out-brake the pack through the hairpin, thread the S-bends,', VIEW_W / 2, 320);
+    ctx.fillText('and save your nitro for the long straight.', VIEW_W / 2, 348);
+    const pulse = view.frozen ? 1 : 0.65 + 0.35 * Math.sin(view.now * 4);
     ctx.globalAlpha = pulse;
     ctx.fillStyle = '#ffffff';
     ctx.font = 'bold 30px Arial, sans-serif';
